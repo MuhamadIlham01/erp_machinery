@@ -26,10 +26,11 @@ export async function requireAuth(
         "Silakan login terlebih dahulu",
         "UNAUTHENTICATED",
       );
-    const payload = jwt.verify(token, env.JWT_SECRET) as { sub: string };
+    const payload = jwt.verify(token, env.JWT_SECRET) as { sub: string; tv?: number };
     const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-    if (!user || !user.isActive)
+    if (!user || !user.isActive || user.tokenVersion !== payload.tv) {
       throw new AppError(401, "Sesi tidak valid", "UNAUTHENTICATED");
+    }
     req.user = {
       id: user.id,
       name: user.name,

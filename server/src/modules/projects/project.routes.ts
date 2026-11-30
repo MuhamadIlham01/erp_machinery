@@ -1,0 +1,22 @@
+import { Router } from "express";
+import { requireRole } from "../../middleware/auth";
+import * as mous from "../mou/mou.controller";
+import * as quotations from "../quotations/quotation.controller";
+import * as c from "./project.controller";
+import * as invoices from "../invoices/invoice.controller";
+
+export const projectRoutes = Router();
+projectRoutes.get("/", c.list);
+projectRoutes.get("/options", c.options);
+projectRoutes.post("/", c.create);
+projectRoutes.get("/:id", c.get);
+projectRoutes.get("/:id/history", c.history);
+projectRoutes.get("/:id/quotations", quotations.listByProject);
+projectRoutes.post("/:id/quotations", quotations.create);
+projectRoutes.get("/:id/mou", mous.getByProject);
+projectRoutes.post("/:id/mou", mous.create);
+projectRoutes.put("/:id", c.update);
+projectRoutes.patch("/:id/status", c.updateStatus);
+projectRoutes.delete("/:id", requireRole("ADMIN"), c.remove);
+projectRoutes.get("/:id/invoices", invoices.listByProject);
+projectRoutes.post("/:id/invoices", invoices.create);

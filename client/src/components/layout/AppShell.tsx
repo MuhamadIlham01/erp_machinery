@@ -2,17 +2,22 @@ import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import {
   Briefcase,
+  FileText,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
   Settings,
   Truck,
+  UserCog,
   Users,
   Wallet,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useAuth } from "../../features/auth/AuthContext";
+import { useAppSettings } from "../../features/settings/AppSettingsContext";
+import { ChangePasswordModal } from "../../features/auth/ChangePasswordModal";
 
 type NavItem = {
   to: string;
@@ -26,7 +31,9 @@ const nav: NavItem[] = [
   { to: "/customers", label: "Customers", icon: Users },
   { to: "/suppliers", label: "Suppliers", icon: Truck },
   { to: "/projects", label: "Projects / Deals", icon: Briefcase },
+  { to: "/contracts", label: "Kontrak / MoU", icon: FileText },
   { to: "/finance", label: "Finance", icon: Wallet },
+  { to: "/users", label: "Users", icon: UserCog, adminOnly: true },
   { to: "/settings", label: "Settings", icon: Settings, adminOnly: true },
 ];
 
@@ -39,7 +46,9 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 
 export function AppShell() {
   const { user, logout } = useAuth();
+  const { settings, loading: settingsLoading } = useAppSettings();
   const [open, setOpen] = useState(false);
+  const [pwOpen, setPwOpen] = useState(false);
 
   // Kunci scroll body saat sidebar mobile terbuka
   useEffect(() => {
@@ -81,7 +90,18 @@ export function AppShell() {
         }`}
       >
         <div className="flex h-14 items-center justify-between border-b border-gray-200 px-4">
-          <span className="font-semibold">ERP Machinery</span>
+          <span className="flex min-w-0 items-center gap-2">
+            {settings?.hasLogo && (
+              <img
+                src={`/api/v1/settings/logo?v=${encodeURIComponent(settings.updatedAt)}`}
+                alt=""
+                className="h-7 w-7 shrink-0 object-contain"
+              />
+            )}
+            <span className="truncate font-semibold">
+              {settings?.companyName ?? "ERP"}
+            </span>
+          </span>
           <button
             type="button"
             className="lg:hidden"
@@ -99,6 +119,12 @@ export function AppShell() {
           <p className="mb-2 text-xs text-gray-500">
             {user?.role === "ADMIN" ? "Admin" : "User"}
           </p>
+          <button
+            onClick={() => setPwOpen(true)}
+            className="mb-1 flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
+          >
+            <KeyRound size={16} /> Ganti Password
+          </button>
           <button
             type="button"
             onClick={handleLogout}
@@ -128,11 +154,20 @@ export function AppShell() {
           >
             <Menu size={22} />
           </button>
+          <span className="ml-3 truncate text-sm font-semibold">
+            {settings?.companyName ?? "ERP"}
+          </span>
         </header>
         <main className="flex-1 p-4 sm:p-6">
-          <Outlet />
+          {settingsLoading ? (
+            <p className="text-sm text-gray-500">Memuat...</p>
+          ) : (
+            <Outlet />
+          )}
         </main>
       </div>
+
+      {pwOpen && <ChangePasswordModal onClose={() => setPwOpen(false)} />}
     </div>
   );
 }

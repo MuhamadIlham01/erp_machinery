@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { env } from "../../config/env";
 import { ok } from "../../lib/response";
-import { loginSchema } from "./auth.schema";
+import { changePasswordBody, loginSchema } from "./auth.schema";
 import * as service from "./auth.service";
 
 const cookieOptions = {
@@ -25,4 +25,12 @@ export function logout(_req: Request, res: Response) {
 
 export function me(req: Request, res: Response) {
   ok(res, req.user);
+}
+
+
+export async function changePassword(req: Request, res: Response) {
+  const { currentPassword, newPassword } = changePasswordBody.parse(req.body);
+  const { token, user } = await service.changePassword(req.user!.id, currentPassword, newPassword);
+  res.cookie("token", token, cookieOptions);
+  ok(res, user);
 }

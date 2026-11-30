@@ -7,7 +7,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ---------- Enums ----------
+// ============================================================
+// ENUMS
+// ============================================================
+
 enum Role {
   ADMIN
   USER
@@ -47,6 +50,7 @@ enum QuotationStatus {
 
 enum MouStatus {
   DRAFT
+  REVIEW
   SIGNED
   CANCELLED
 }
@@ -67,7 +71,10 @@ enum ExpenseCategory {
   OTHER
 }
 
-// ---------- Users ----------
+// ============================================================
+// USERS
+// ============================================================
+
 model User {
   id           String   @id @default(cuid())
   name         String
@@ -77,11 +84,15 @@ model User {
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+    tokenVersion Int      @default(0)
 }
 
-// ---------- Master data ----------
+// ============================================================
+// MASTER DATA
+// ============================================================
+
 model Customer {
-  id            String    @id @default(cuid())
+  id            String   @id @default(cuid())
   companyName   String
   industry      String?
   contactPerson String
@@ -90,11 +101,14 @@ model Customer {
   address       String?
   taxId         String? // NPWP
   notes         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  projects      Project[]
-  invoices      Invoice[]
-  supplierLink  Supplier? // disiapkan: perusahaan yang sama dengan supplier
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  projects Project[]
+  invoices Invoice[]
+
+  // Relasi ke Supplier (jika customer juga berperan sebagai supplier)
+  supplierLink Supplier? @relation("CustomerAsSupplier")
 
   @@index([companyName])
   @@index([industry])
@@ -110,18 +124,24 @@ model Supplier {
   location      String?
   website       String?
   notes         String?
-  customerId    String?          @unique
-  customer      Customer?        @relation(fields: [customerId], references: [id], onDelete: SetNull)
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
-  projects      Project[]
-  expenses      Expense[]
+
+  // Relasi ke Customer (jika supplier juga berperan sebagai customer)
+  customerId String?   @unique
+  customer   Customer? @relation("CustomerAsSupplier", fields: [customerId], references: [id], onDelete: SetNull)
+
+  projects Project[]
+  expenses Expense[]
 
   @@index([companyName])
   @@index([category])
 }
 
-// ---------- Projects ----------
+// ============================================================
+// PROJECTS
+// ============================================================
+
 model Project {
   id                       String          @id @default(cuid())
   code                     String          @unique // PRJ-2026-0001
@@ -176,7 +196,10 @@ model DocumentCounter {
   @@id([type, year])
 }
 
-// ---------- Dokumen: Penawaran -> MOU -> Invoice -> Faktur ----------
+// ============================================================
+// DOKUMEN: Penawaran -> MOU -> Invoice -> Faktur
+// ============================================================
+
 model Quotation {
   id            String          @id @default(cuid())
   number        String          @unique // QUO-2026-0001
@@ -190,24 +213,44 @@ model Quotation {
   notes         String?
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
-  mou           Mou?
+
+  mou Mou?
 
   @@unique([projectId, version])
 }
 
 model Mou {
-  id          String        @id @default(cuid())
-  number      String        @unique // MOU-2026-0001
-  projectId   String        @unique
-  project     Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  quotationId String?       @unique
-  quotation   Quotation?    @relation(fields: [quotationId], references: [id], onDelete: SetNull)
+  id          String     @id @default(cuid())
+  number      String     @unique // MOU-2026-0001
+  projectId   String     @unique
+  project     Project    @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  quotationId String?    @unique
+  quotation   Quotation? @relation(fields: [quotationId], references: [id], onDelete: SetNull)
   signedDate  DateTime?
-  totalValue  Decimal       @db.Decimal(18, 2) // nilai sebelum PPN
-  status      MouStatus     @default(DRAFT)
+  totalValue  Decimal    @db.Decimal(18, 2) // nilai sebelum PPN
+  status      MouStatus  @default(DRAFT)
   notes       String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // --- Field Tambahan untuk Template PDF MOU ---
+  subject             String          @default("MESIN CNC")
+  signingPlace        String?
+  clientSignerName    String?
+  clientSignerTitle   String?
+  itemType            String?
+  itemQty             String?
+  deliveryEstimate    String?
+  installationAddress String?
+  warrantyPeriod      String?
+  disputeForum        String?
+  validityDays        Int?
+  specs               Json            @default("[]")
+  timing              String?
+  docNumber           String?
+  driveUrl            String?
+
+  attachments MouAttachment[]
   terms       PaymentTerm[]
 }
 
@@ -220,7 +263,9 @@ model PaymentTerm {
   percentage     Decimal?  @db.Decimal(5, 2)
   amount         Decimal   @db.Decimal(18, 2) // nilai termin sebelum PPN
   plannedDueDate DateTime?
-  invoice        Invoice?
+  timing         String?
+
+  invoices Invoice[]
 
   @@unique([mouId, sequence])
 }
@@ -228,7 +273,7 @@ model PaymentTerm {
 model Invoice {
   id            String        @id @default(cuid())
   invoiceNumber String        @unique // INV-2026-0001
-  paymentTermId String        @unique
+  paymentTermId String
   paymentTerm   PaymentTerm   @relation(fields: [paymentTermId], references: [id], onDelete: Restrict)
   projectId     String
   project       Project       @relation(fields: [projectId], references: [id], onDelete: Restrict)
@@ -244,12 +289,14 @@ model Invoice {
   notes         String?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
-  faktur        Faktur?
-  payments      Payment[]
+
+  faktur   Faktur?
+  payments Payment[]
 
   @@index([projectId])
   @@index([customerId])
   @@index([dueDate])
+  @@index([paymentTermId])
 }
 
 model Faktur {
@@ -279,7 +326,10 @@ model Payment {
   @@index([paidAt])
 }
 
-// ---------- Pengeluaran ----------
+// ============================================================
+// PENGELUARAN
+// ============================================================
+
 model Expense {
   id              String          @id @default(cuid())
   name            String
@@ -295,21 +345,62 @@ model Expense {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
+  payments ExpensePayment[]
+
   @@index([projectId])
   @@index([supplierId])
   @@index([category])
   @@index([transactionDate])
 }
 
-// ---------- Settings (satu baris, id = 1) ----------
+model ExpensePayment {
+  id        String   @id @default(cuid())
+  expenseId String
+  expense   Expense  @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  amount    Decimal  @db.Decimal(18, 2)
+  paidAt    DateTime
+  method    String?
+  reference String?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([expenseId])
+  @@index([paidAt])
+}
+
+// ============================================================
+// SETTINGS (satu baris, id = 1)
+// ============================================================
+
 model CompanySettings {
   id          Int      @id @default(1)
   companyName String
-  logoUrl     String?
+  logoFile       String?
+  defaultPpnRate Decimal  @default(12) @db.Decimal(5, 2)
+  defaultDueDays Int      @default(14)
   address     String?
   phone       String?
   email       String?
   currency    String   @default("IDR")
   dateFormat  String   @default("DD/MM/YYYY")
   updatedAt   DateTime @updatedAt
+
+  // --- Field untuk PDF ---
+  legalAddress String?
+  signerName   String?
+  signerTitle  String?
+}
+
+model MouAttachment {
+  id         String   @id @default(cuid())
+  mouId      String
+  mou        Mou      @relation(fields: [mouId], references: [id], onDelete: Restrict)
+  fileName   String
+  storedName String   @unique
+  mimeType   String
+  size       Int
+  uploadedBy String?
+  createdAt  DateTime @default(now())
+
+  @@index([mouId])
 }
