@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, ChangeEvent} from "react";
+import type { FormEvent, ChangeEvent } from "react";
 import { Trash2, Upload } from "lucide-react";
 import { api, ApiError, uploadFile } from "../../api/client";
 import { Button } from "../../components/ui/Button";
@@ -29,6 +29,9 @@ type Form = {
   dateFormat: DateFormat;
   defaultPpnRate: string;
   defaultDueDays: string;
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountHolder: string;
 };
 
 export function SettingsPage() {
@@ -56,12 +59,21 @@ export function SettingsPage() {
         dateFormat: data.dateFormat,
         defaultPpnRate: String(Number(data.defaultPpnRate)),
         defaultDueDays: String(data.defaultDueDays),
+        bankName: data.bankName ?? "",
+        bankAccountNumber: data.bankAccountNumber ?? "",
+        bankAccountHolder: data.bankAccountHolder ?? "",
       });
     }
   }, [data, form]);
 
-  if (loading && !form) return <p className="text-sm text-gray-500">Memuat...</p>;
-  if (error || !form || !data) return <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">{error || "Gagal memuat pengaturan"}</p>;
+  if (loading && !form)
+    return <p className="text-sm text-gray-500">Memuat...</p>;
+  if (error || !form || !data)
+    return (
+      <p className="rounded-md bg-red-50 p-3 text-sm text-red-700">
+        {error || "Gagal memuat pengaturan"}
+      </p>
+    );
 
   const set = (k: keyof Form) => (e: { target: { value: string } }) => {
     setSaved(false);
@@ -100,14 +112,18 @@ export function SettingsPage() {
     e.target.value = "";
     if (!file) return;
     setLogoError("");
-    if (!/\.(png|jpe?g)$/i.test(file.name)) return setLogoError("Logo harus PNG atau JPG.");
-    if (file.size > 2 * 1024 * 1024) return setLogoError("Ukuran logo maksimal 2 MB.");
+    if (!/\.(png|jpe?g)$/i.test(file.name))
+      return setLogoError("Logo harus PNG atau JPG.");
+    if (file.size > 2 * 1024 * 1024)
+      return setLogoError("Ukuran logo maksimal 2 MB.");
     setLogoBusy(true);
     try {
       await uploadFile("/settings/logo", file);
       await refresh();
     } catch (err) {
-      setLogoError(err instanceof Error ? err.message : "Gagal mengunggah logo");
+      setLogoError(
+        err instanceof Error ? err.message : "Gagal mengunggah logo",
+      );
     } finally {
       setLogoBusy(false);
     }
@@ -120,7 +136,9 @@ export function SettingsPage() {
       await api("/settings/logo", { method: "DELETE" });
       await refresh();
     } catch (err) {
-      setLogoError(err instanceof Error ? err.message : "Gagal menghapus logo");
+      setLogoError(
+        err instanceof Error ? err.message : "Gagal menghapus logo",
+      );
     } finally {
       setLogoBusy(false);
     }
@@ -128,30 +146,54 @@ export function SettingsPage() {
 
   return (
     <div className="max-w-3xl space-y-5">
-      <PageHeader title="Settings" description="Pengaturan perusahaan dan preferensi aplikasi. Hanya Admin yang dapat mengubahnya." />
+      <PageHeader
+        title="Settings"
+        description="Pengaturan perusahaan dan preferensi aplikasi. Hanya Admin yang dapat mengubahnya."
+      />
 
       <Card title="Logo Perusahaan">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex h-20 w-20 items-center justify-center rounded-md border border-gray-200 bg-gray-50">
             {settings?.hasLogo ? (
-              <img src={`/api/v1/settings/logo?v=${encodeURIComponent(settings.updatedAt)}`} alt="Logo" className="h-full w-full object-contain p-1" />
+              <img
+                src={`/api/v1/settings/logo?v=${encodeURIComponent(settings.updatedAt)}`}
+                alt="Logo"
+                className="h-full w-full object-contain p-1"
+              />
             ) : (
               <span className="text-xs text-gray-400">Belum ada</span>
             )}
           </div>
           <div className="space-y-2">
-            <input ref={fileInput} type="file" accept=".png,.jpg,.jpeg" className="hidden" onChange={onLogo} />
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".png,.jpg,.jpeg"
+              className="hidden"
+              onChange={onLogo}
+            />
             <div className="flex gap-2">
-              <Button variant="secondary" onClick={() => fileInput.current?.click()} loading={logoBusy}>
+              <Button
+                variant="secondary"
+                onClick={() => fileInput.current?.click()}
+                loading={logoBusy}
+              >
                 <Upload size={14} className="mr-1" /> Unggah Logo
               </Button>
               {settings?.hasLogo && (
-                <Button variant="secondary" onClick={removeLogo} disabled={logoBusy}>
+                <Button
+                  variant="secondary"
+                  onClick={removeLogo}
+                  disabled={logoBusy}
+                >
                   <Trash2 size={14} className="mr-1" /> Hapus
                 </Button>
               )}
             </div>
-            <p className="text-xs text-gray-500">PNG atau JPG, maks. 2 MB, sebaiknya persegi. Dipakai di sidebar dan kop surat PDF.</p>
+            <p className="text-xs text-gray-500">
+              PNG atau JPG, maks. 2 MB, sebaiknya persegi. Dipakai di sidebar
+              dan kop surat PDF.
+            </p>
             {logoError && <p className="text-sm text-red-600">{logoError}</p>}
           </div>
         </div>
@@ -160,23 +202,86 @@ export function SettingsPage() {
       <form onSubmit={submit} className="space-y-5">
         <Card title="Data Perusahaan">
           <div className="space-y-4">
-            <Input label="Nama Perusahaan *" value={form.companyName} onChange={set("companyName")} error={errors.companyName?.[0]} />
-            <Textarea label="Alamat Bisnis (kop surat & footer)" value={form.address} onChange={set("address")} error={errors.address?.[0]} />
+            <Input
+              label="Nama Perusahaan *"
+              value={form.companyName}
+              onChange={set("companyName")}
+              error={errors.companyName?.[0]}
+            />
+            <Textarea
+              label="Alamat Bisnis (kop surat & footer)"
+              value={form.address}
+              onChange={set("address")}
+              error={errors.address?.[0]}
+            />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Telepon" value={form.phone} onChange={set("phone")} error={errors.phone?.[0]} />
-              <Input label="Email" type="email" value={form.email} onChange={set("email")} error={errors.email?.[0]} />
+              <Input
+                label="Telepon"
+                value={form.phone}
+                onChange={set("phone")}
+                error={errors.phone?.[0]}
+              />
+              <Input
+                label="Email"
+                type="email"
+                value={form.email}
+                onChange={set("email")}
+                error={errors.email?.[0]}
+              />
             </div>
           </div>
         </Card>
 
         <Card title="Dokumen Hukum (MoU)">
           <div className="space-y-4">
-            <Textarea label="Alamat di dokumen hukum" value={form.legalAddress} onChange={set("legalAddress")} error={errors.legalAddress?.[0]} />
+            <Textarea
+              label="Alamat di dokumen hukum"
+              value={form.legalAddress}
+              onChange={set("legalAddress")}
+              error={errors.legalAddress?.[0]}
+            />
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Nama Penandatangan" value={form.signerName} onChange={set("signerName")} error={errors.signerName?.[0]} />
-              <Input label="Jabatan" value={form.signerTitle} onChange={set("signerTitle")} error={errors.signerTitle?.[0]} />
+              <Input
+                label="Nama Penandatangan"
+                value={form.signerName}
+                onChange={set("signerName")}
+                error={errors.signerName?.[0]}
+              />
+              <Input
+                label="Jabatan"
+                value={form.signerTitle}
+                onChange={set("signerTitle")}
+                error={errors.signerTitle?.[0]}
+              />
             </div>
           </div>
+        </Card>
+
+        <Card title="Rekening Bank (untuk invoice)">
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input
+              label="Nama Bank"
+              value={form.bankName}
+              onChange={set("bankName")}
+              error={errors.bankName?.[0]}
+            />
+            <Input
+              label="Nomor Rekening"
+              value={form.bankAccountNumber}
+              onChange={set("bankAccountNumber")}
+              error={errors.bankAccountNumber?.[0]}
+            />
+            <Input
+              label="Atas Nama"
+              value={form.bankAccountHolder}
+              onChange={set("bankAccountHolder")}
+              error={errors.bankAccountHolder?.[0]}
+            />
+          </div>
+          <p className="mt-3 text-xs text-gray-500">
+            Dicetak di invoice PDF bila nama bank dan nomor rekening terisi.
+            Atas nama kosong berarti memakai nama perusahaan.
+          </p>
         </Card>
 
         <Card title="Preferensi Aplikasi">
@@ -184,20 +289,64 @@ export function SettingsPage() {
             <Select label="Mata Uang" value="IDR" disabled>
               <option value="IDR">IDR (Rupiah Indonesia)</option>
             </Select>
-            <Select label="Format Tanggal" value={form.dateFormat} onChange={set("dateFormat")} error={errors.dateFormat?.[0]}>
+            <Select
+              label="Format Tanggal"
+              value={form.dateFormat}
+              onChange={set("dateFormat")}
+              error={errors.dateFormat?.[0]}
+            >
               {dateFormats.map((f) => (
                 <option key={f.value} value={f.value}>
                   {f.value} (contoh: {f.example})
                 </option>
               ))}
             </Select>
-            <Input label="Tarif PPN default (%)" inputMode="decimal" value={form.defaultPpnRate} onChange={(e) => { setSaved(false); setForm((f) => (f ? { ...f, defaultPpnRate: e.target.value.replace(/[^\d.]/g, "") } : f)); }} error={errors.defaultPpnRate?.[0]} />
-            <Input label="Jatuh tempo invoice default (hari)" inputMode="numeric" value={form.defaultDueDays} onChange={(e) => { setSaved(false); setForm((f) => (f ? { ...f, defaultDueDays: e.target.value.replace(/\D/g, "") } : f)); }} error={errors.defaultDueDays?.[0]} />
+            <Input
+              label="Tarif PPN default (%)"
+              inputMode="decimal"
+              value={form.defaultPpnRate}
+              onChange={(e) => {
+                setSaved(false);
+                setForm((f) =>
+                  f
+                    ? {
+                        ...f,
+                        defaultPpnRate: e.target.value.replace(/[^\d.]/g, ""),
+                      }
+                    : f,
+                );
+              }}
+              error={errors.defaultPpnRate?.[0]}
+            />
+            <Input
+              label="Jatuh tempo invoice default (hari)"
+              inputMode="numeric"
+              value={form.defaultDueDays}
+              onChange={(e) => {
+                setSaved(false);
+                setForm((f) =>
+                  f
+                    ? {
+                        ...f,
+                        defaultDueDays: e.target.value.replace(/\D/g, ""),
+                      }
+                    : f,
+                );
+              }}
+              error={errors.defaultDueDays?.[0]}
+            />
           </div>
-          <p className="mt-3 text-xs text-gray-500">Tarif PPN dan jatuh tempo default hanya mengisi form invoice baru. Tiap invoice tetap bisa diubah.</p>
+          <p className="mt-3 text-xs text-gray-500">
+            Tarif PPN dan jatuh tempo default hanya mengisi form invoice baru.
+            Tiap invoice tetap bisa diubah.
+          </p>
         </Card>
 
-        {formError && <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">{formError}</p>}
+        {formError && (
+          <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">
+            {formError}
+          </p>
+        )}
         <div className="flex items-center gap-3">
           <Button type="submit" loading={saving}>
             Simpan Pengaturan

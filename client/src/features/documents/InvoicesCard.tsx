@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { api } from "../../api/client";
+import { Download, Pencil, Plus, Trash2 } from "lucide-react";
+import { api, downloadFile } from "../../api/client";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card, Info } from "../../components/ui/Card";
@@ -39,6 +39,16 @@ export function InvoicesCard({
   const [fakturFor, setFakturFor] = useState<Invoice | null>(null);
   const [voiding, setVoiding] = useState<Invoice | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [pdfError, setPdfError] = useState("");
+
+  async function downloadPdf(inv: Invoice) {
+    setPdfError("");
+    try {
+      await downloadFile(`/invoices/${inv.id}/pdf`, `${inv.invoiceNumber}.pdf`);
+    } catch (e) {
+      setPdfError(e instanceof Error ? e.message : "Gagal mengunduh PDF");
+    }
+  }
 
   const signed = mou?.status === "SIGNED";
   const billable =
@@ -66,9 +76,9 @@ export function InvoicesCard({
         </Button>
       }
     >
-      {error && (
+      {(error || pdfError) && (
         <p className="mb-3 rounded-md bg-red-50 p-2 text-sm text-red-700">
-          {error}
+          {error || pdfError}
         </p>
       )}
       {!signed && (
@@ -99,7 +109,9 @@ export function InvoicesCard({
           return (
             <div
               key={inv.id}
-              className={`space-y-3 rounded-md border border-gray-200 p-4 ${voided ? "bg-gray-50 opacity-75" : ""}`}
+              className={`space-y-3 rounded-md border border-gray-200 p-4 ${
+                voided ? "bg-gray-50 opacity-75" : ""
+              }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -114,9 +126,17 @@ export function InvoicesCard({
                 {!voided && (
                   <div className="flex flex-wrap gap-2">
                     {Number(inv.outstanding) > 0 && (
-                      <Button onClick={() => setPaying(inv)}>
-                        Catat Pembayaran
-                      </Button>
+                      <>
+                        <Button
+                          variant="secondary"
+                          onClick={() => downloadPdf(inv)}
+                        >
+                          <Download size={14} className="mr-1" /> PDF
+                        </Button>
+                        <Button onClick={() => setPaying(inv)}>
+                          Catat Pembayaran
+                        </Button>
+                      </>
                     )}
                     {!inv.faktur && (
                       <Button

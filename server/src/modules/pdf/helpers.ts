@@ -4,7 +4,12 @@ import PDFDocument from "pdfkit";
 
 export type Doc = PDFKit.PDFDocument;
 export type Part = string | { b: string };
-export type Company = { companyName: string; email: string | null; phone: string | null; address: string | null };
+export type Company = {
+  companyName: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+};
 
 export const L = 72; // margin kiri/kanan (2,54 cm)
 export const W = 595.28 - 2 * L;
@@ -37,7 +42,10 @@ function drawLetterhead(doc: Doc, co: Company, logo: string | null) {
   const tw = logo ? 390 : pageW - 2 * L;
   if (logo) doc.image(logo, 64, 36, { width: 86 });
 
-  doc.font(B).fontSize(16).text(co.companyName, tx, 40, { width: tw, align: "center" });
+  doc
+    .font(B)
+    .fontSize(16)
+    .text(co.companyName, tx, 40, { width: tw, align: "center" });
   doc.font(R).fontSize(10);
   let y = 62;
   for (const line of [co.email, co.phone]) {
@@ -50,16 +58,30 @@ function drawLetterhead(doc: Doc, co: Company, logo: string | null) {
   doc.lineWidth(1.5).moveTo(0, 125).lineTo(pageW, 125).stroke("#000");
 
   doc.lineWidth(1).moveTo(0, 770).lineTo(pageW, 770).stroke("#000");
-  doc.font(R).fontSize(10).text(co.address ?? "", L, 777, { width: pageW - 2 * L, align: "center" });
+  doc
+    .font(R)
+    .fontSize(10)
+    .text(co.address ?? "", L, 777, {
+      width: pageW - 2 * L,
+      align: "center",
+    });
 
   doc.restore();
   doc.page.margins.bottom = bottom;
 }
 
-export function renderPdf(co: Company, title: string, build: (doc: Doc) => void, logoPath?: string | null): Promise<Buffer> {
+export function renderPdf(
+  co: Company,
+  title: string,
+  build: (doc: Doc) => void,
+  logoPath?: string | null,
+): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const logo = logoPath && fs.existsSync(logoPath) ? logoPath : findLogo();
-    if (!logo) console.warn("[pdf] server/assets/logo.png tidak ditemukan, PDF dibuat tanpa logo.");
+    if (!logo)
+      console.warn(
+        "[pdf] server/assets/logo.png tidak ditemukan, PDF dibuat tanpa logo.",
+      );
     const doc = new PDFDocument({
       size: "A4",
       bufferPages: true,
@@ -84,7 +106,8 @@ export function renderPdf(co: Company, title: string, build: (doc: Doc) => void,
   });
 }
 
-const lineH = (doc: Doc, gap = 2) => doc.font(R).fontSize(FS).currentLineHeight() + gap;
+const lineH = (doc: Doc, gap = 2) =>
+  doc.font(R).fontSize(FS).currentLineHeight() + gap;
 
 export function ensure(doc: Doc, h: number) {
   if (doc.y + h > doc.page.height - doc.page.margins.bottom) doc.addPage();
@@ -150,14 +173,19 @@ export function rich(doc: Doc, parts: Part[], o: RichOpts = {}) {
       doc.addPage();
       y = doc.y;
     }
-    const natural = line.reduce((s, u) => s + uw(u), 0) + space * (line.length - 1);
+    const natural =
+      line.reduce((s, u) => s + uw(u), 0) + space * (line.length - 1);
     let gapW = space;
     let cx = x;
     if (align === "center") cx = x + (width - natural) / 2;
-    else if (align === "justify" && li < lines.length - 1 && line.length > 1) gapW = space + (width - natural) / (line.length - 1);
+    else if (align === "justify" && li < lines.length - 1 && line.length > 1)
+      gapW = space + (width - natural) / (line.length - 1);
     for (const u of line) {
       for (const a of u) {
-        doc.font(a.b ? B : R).fontSize(FS).text(a.t, cx, y, { lineBreak: false });
+        doc
+          .font(a.b ? B : R)
+          .fontSize(FS)
+          .text(a.t, cx, y, { lineBreak: false });
         cx += a.w;
       }
       cx += gapW;
@@ -169,7 +197,10 @@ export function rich(doc: Doc, parts: Part[], o: RichOpts = {}) {
 }
 
 export function para(doc: Doc, parts: string | Part[], o: RichOpts = {}) {
-  rich(doc, typeof parts === "string" ? [parts] : parts, { align: "justify", ...o });
+  rich(doc, typeof parts === "string" ? [parts] : parts, {
+    align: "justify",
+    ...o,
+  });
   doc.y += GAP;
 }
 
@@ -191,7 +222,13 @@ export function numbered(doc: Doc, n: string, parts: Part[]) {
 }
 
 // Baris "Label : isi" dengan kolom sejajar (pengganti tab di Word).
-export function field(doc: Doc, n: string | null, label: string, value: Part[], o: { labelW: number; indent: number }) {
+export function field(
+  doc: Doc,
+  n: string | null,
+  label: string,
+  value: Part[],
+  o: { labelW: number; indent: number },
+) {
   const x0 = L + o.indent;
   const vx = x0 + o.labelW + 10;
   ensure(doc, lineH(doc) * 2 + 4);
@@ -205,11 +242,26 @@ export function field(doc: Doc, n: string | null, label: string, value: Part[], 
   doc.y += 3;
 }
 
-export function table(doc: Doc, x0: number, widths: number[], header: string[], rows: string[][]) {
+type CellAlign = "left" | "right" | "center";
+
+export function table(
+  doc: Doc,
+  x0: number,
+  widths: number[],
+  header: string[],
+  rows: string[][],
+  aligns: CellAlign[] = [],
+) {
   const pad = 4;
   const drawRow = (cells: string[], bold: boolean) => {
     doc.font(bold ? B : R).fontSize(10.5);
-    const h = Math.max(...cells.map((c, i) => doc.heightOfString(c || " ", { width: widths[i] - 2 * pad }))) + 2 * pad;
+    const h =
+      Math.max(
+        ...cells.map((c, i) =>
+          doc.heightOfString(c || " ", { width: widths[i] - 2 * pad }),
+        ),
+      ) +
+      2 * pad;
     ensure(doc, h);
     const y = doc.y;
     let x = x0;
@@ -217,7 +269,14 @@ export function table(doc: Doc, x0: number, widths: number[], header: string[], 
       doc.lineWidth(0.5);
       if (bold) doc.rect(x, y, widths[i], h).fillAndStroke("#e5e7eb", "#000");
       else doc.rect(x, y, widths[i], h).stroke("#000");
-      doc.fillColor("#000").font(bold ? B : R).fontSize(10.5).text(c, x + pad, y + pad, { width: widths[i] - 2 * pad });
+      doc
+        .fillColor("#000")
+        .font(bold ? B : R)
+        .fontSize(10.5)
+        .text(c, x + pad, y + pad, {
+          width: widths[i] - 2 * pad,
+          align: aligns[i] ?? "left",
+        });
       x += widths[i];
     });
     doc.y = y + h;
@@ -227,7 +286,70 @@ export function table(doc: Doc, x0: number, widths: number[], header: string[], 
   doc.x = L;
 }
 
-export function signatures(doc: Doc, left: { name: string; role: string }, right: { name: string; role: string }) {
+// Baris total di bawah tabel: label rata kanan di kolom kiri, nilai di kolom kanan.
+export function totals(
+  doc: Doc,
+  x0: number,
+  labelW: number,
+  valueW: number,
+  rows: { label: string; value: string; bold?: boolean }[],
+) {
+  const pad = 4;
+  for (const r of rows) {
+    doc.font(r.bold ? B : R).fontSize(10.5);
+    const h =
+      doc.heightOfString(r.label, { width: labelW - 2 * pad }) + 2 * pad;
+    ensure(doc, h);
+    const y = doc.y;
+    doc.lineWidth(0.5);
+    if (r.bold)
+      doc
+        .rect(x0, y, labelW + valueW, h)
+        .fillAndStroke("#f3f4f6", "#000");
+    else doc.rect(x0, y, labelW + valueW, h).stroke("#000");
+    doc
+      .moveTo(x0 + labelW, y)
+      .lineTo(x0 + labelW, y + h)
+      .stroke("#000");
+    doc.fillColor("#000").font(r.bold ? B : R).fontSize(10.5);
+    doc.text(r.label, x0 + pad, y + pad, {
+      width: labelW - 2 * pad,
+      align: "right",
+    });
+    doc.text(r.value, x0 + labelW + pad, y + pad, {
+      width: valueW - 2 * pad,
+      align: "right",
+    });
+    doc.y = y + h;
+  }
+  doc.x = L;
+}
+
+// Blok penutup di sisi kanan: "Hormat kami," / perusahaan / ruang tanda tangan / nama / jabatan.
+export function signOff(
+  doc: Doc,
+  o: { lines: string[]; name: string; role: string },
+) {
+  const w = 200;
+  const x = L + W - w;
+  ensure(doc, 130);
+  doc.y += 8;
+  let y = doc.y;
+  for (const l of o.lines) {
+    doc.font(R).fontSize(FS).text(l, x, y, { width: w, align: "center" });
+    y = doc.y;
+  }
+  y += 62; // ruang tanda tangan dan materai
+  doc.font(B).fontSize(FS).text(o.name, x, y, { width: w, align: "center" });
+  doc.font(R).fontSize(FS).text(o.role, x, doc.y, { width: w, align: "center" });
+  doc.x = L;
+}
+
+export function signatures(
+  doc: Doc,
+  left: { name: string; role: string },
+  right: { name: string; role: string },
+) {
   ensure(doc, 170);
   const colW = W / 2;
   const y = doc.y + 8;
@@ -236,8 +358,14 @@ export function signatures(doc: Doc, left: { name: string; role: string }, right
   doc.text("PIHAK KEDUA", L + colW, y, { width: colW, align: "center" });
   const ny = y + 90; // ruang tanda tangan dan materai
   const col = (s: { name: string; role: string }, x: number) => {
-    doc.font(B).fontSize(FS).text(s.name, x + 6, ny, { width: colW - 12, align: "center" });
-    doc.font(R).fontSize(FS).text(s.role, x + 6, doc.y, { width: colW - 12, align: "center" });
+    doc
+      .font(B)
+      .fontSize(FS)
+      .text(s.name, x + 6, ny, { width: colW - 12, align: "center" });
+    doc
+      .font(R)
+      .fontSize(FS)
+      .text(s.role, x + 6, doc.y, { width: colW - 12, align: "center" });
     return doc.y;
   };
   const a = col(left, L);

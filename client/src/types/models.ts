@@ -388,6 +388,10 @@ export type FullSettings = {
   dateFormat: DateFormat;
   defaultPpnRate: string;
   defaultDueDays: number;
+  bankName: string | null;
+  bankAccountNumber: string | null;
+  bankAccountHolder: string | null;
+
 };
 
 export type DashboardProject = {

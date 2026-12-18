@@ -12,6 +12,9 @@ export const settingsBody = z.object({
   dateFormat: z.enum(["DD/MM/YYYY", "DD MMM YYYY", "YYYY-MM-DD"]),
   defaultPpnRate: percent,
   defaultDueDays: z.coerce.number().int("Harus bilangan bulat").min(0, "Minimal 0").max(365, "Maksimal 365"),
+    bankName: optionalText(100),
+  bankAccountNumber: optionalText(50),
+  bankAccountHolder: optionalText(150),
 });
 
 export type SettingsBody = z.infer<typeof settingsBody>;

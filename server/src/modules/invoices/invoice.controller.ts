@@ -10,6 +10,7 @@ import {
 import * as faktur from "./faktur.service";
 import * as invoices from "./invoice.service";
 import * as payments from "./payment.service";
+import { buildInvoicePdf } from "../pdf/invoice.pdf";
 
 // Untuk rute bersarang /projects/:id/invoices, `id` adalah ID proyek.
 export async function listByProject(req: Request, res: Response) {
@@ -84,4 +85,10 @@ export async function createFaktur(req: Request, res: Response) {
 export async function removeFaktur(req: Request, res: Response) {
   await faktur.remove(String(req.params.id), req.user!);
   ok(res, null);
+}
+export async function pdf(req: Request, res: Response) {
+  const { buffer, filename } = await buildInvoicePdf(String(req.params.id));
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+  res.send(buffer);
 }

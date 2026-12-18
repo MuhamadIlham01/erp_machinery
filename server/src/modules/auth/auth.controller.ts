@@ -7,7 +7,7 @@ import * as service from "./auth.service";
 const cookieOptions = {
   httpOnly: true,
   sameSite: "lax" as const,
-  secure: env.NODE_ENV === "production",
+    secure: env.COOKIE_SECURE,
   maxAge: 8 * 60 * 60 * 1000,
 };
 

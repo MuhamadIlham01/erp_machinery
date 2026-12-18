@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import { ok } from "../../lib/response";
 import { quotationBody, quotationStatusBody } from "./quotation.schema";
 import * as service from "./quotation.service";
+import { buildQuotationPdf } from "../pdf/quotation.pdf";
 
 // Catatan: untuk rute bersarang /projects/:id/quotations, `id` adalah ID proyek.
 export async function listByProject(req: Request, res: Response) {
@@ -46,4 +47,10 @@ export async function setStatus(req: Request, res: Response) {
 export async function remove(req: Request, res: Response) {
   await service.remove(String(req.params.id), req.user!);
   ok(res, null);
+}
+export async function pdf(req: Request, res: Response) {
+  const { buffer, filename } = await buildQuotationPdf(String(req.params.id));
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+  res.send(buffer);
 }

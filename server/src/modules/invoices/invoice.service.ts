@@ -2,7 +2,7 @@ import type { Request } from "express";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../lib/errors";
-import { lockInvoice } from "../../lib/lock";
+import { lockInvoice, lockPaymentTerm } from "../../lib/lock";
 import { nextDocumentNumber } from "../../lib/documentNumber";
 import { advanceProjectStatus } from "../../lib/projectStatus";
 import {
@@ -69,6 +69,8 @@ export async function create(
   user: AuthUser
 ) {
   const id = await prisma.$transaction(async (tx) => {
+    // Prevent concurrent requests from issuing two active invoices for one term.
+    await lockPaymentTerm(tx, input.paymentTermId);
     const term = await tx.paymentTerm.findUnique({
       where: { id: input.paymentTermId },
       include: {

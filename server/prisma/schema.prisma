@@ -384,6 +384,9 @@ model CompanySettings {
   currency    String   @default("IDR")
   dateFormat  String   @default("DD/MM/YYYY")
   updatedAt   DateTime @updatedAt
+  bankName          String?
+  bankAccountNumber String?
+  bankAccountHolder String?
 
   // --- Field untuk PDF ---
   legalAddress String?

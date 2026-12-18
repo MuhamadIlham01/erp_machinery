@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { api } from "../../api/client";
+import { Download, Pencil, Plus, Trash2 } from "lucide-react";
+import { api, downloadFile } from "../../api/client";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -140,6 +140,24 @@ export function QuotationsCard({
                 </Td>
                 <Td className="text-right">
                   <div className="flex justify-end gap-2">
+                    <button
+                      onClick={() =>
+                        downloadFile(
+                          `/quotations/${q.id}/pdf`,
+                          `${q.number}.pdf`,
+                        ).catch((e) =>
+                          setActionError(
+                            e instanceof Error
+                              ? e.message
+                              : "Gagal mengunduh PDF",
+                          ),
+                        )
+                      }
+                      aria-label="Unduh PDF"
+                      className="text-gray-500 hover:text-gray-900"
+                    >
+                      <Download size={16} />
+                    </button>
                     {editable && (
                       <button
                         onClick={() => setForm(q)}
